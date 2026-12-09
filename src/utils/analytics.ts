@@ -16,6 +16,8 @@ export const INITIAL_FILTERS: FilterState = {
   search: '',
   fechaDesde: '',
   fechaHasta: '',
+  fechaRegDesde: '',
+  fechaRegHasta: '',
   dptos: [],
   caps: [],
   especialidades: [],
@@ -109,6 +111,16 @@ export function filterRows(rows: DerivadoRow[], filters: FilterState): DerivadoR
       return false;
     }
     if ((filters.fechaDesde || filters.fechaHasta) && !row.fechaTurIso) {
+      return false;
+    }
+
+    if (filters.fechaRegDesde && row.fechaRegIso && row.fechaRegIso < filters.fechaRegDesde) {
+      return false;
+    }
+    if (filters.fechaRegHasta && row.fechaRegIso && row.fechaRegIso > filters.fechaRegHasta) {
+      return false;
+    }
+    if ((filters.fechaRegDesde || filters.fechaRegHasta) && !row.fechaRegIso) {
       return false;
     }
 

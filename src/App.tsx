@@ -20,6 +20,7 @@ import {
 } from './utils/analytics';
 import { exportElementToPdf } from './utils/pdfExport';
 import { ChartsPanel } from './components/ChartsPanel';
+import { DailyLineCharts } from './components/DailyLineCharts';
 import { FilterSidebar } from './components/FilterSidebar';
 import { KpiStrip } from './components/KpiStrip';
 import { PivotTableBuilder } from './components/PivotTableBuilder';
@@ -84,9 +85,33 @@ export default function App() {
     [rows, filters]
   );
 
+  const hasFechaRegFilter = Boolean(
+    filters.fechaRegDesde || filters.fechaRegHasta
+  );
+
+  const kpiRows = useMemo(() => {
+    if (!hasFechaRegFilter) return filteredRows;
+    const kpiFilters: FilterState = {
+      ...filters,
+      fechaDesde: filters.fechaRegDesde,
+      fechaHasta: filters.fechaRegHasta,
+      fechaRegDesde: '',
+      fechaRegHasta: '',
+    };
+    return filterRows(rows, kpiFilters);
+  }, [rows, filters, filteredRows, hasFechaRegFilter]);
+
   const kpis = useMemo(
-    () => computeKpis(filteredRows, lectura?.fechaIso),
-    [filteredRows, lectura?.fechaIso]
+    () => computeKpis(kpiRows, lectura?.fechaIso),
+    [kpiRows, lectura?.fechaIso]
+  );
+
+  const filteredKpis = useMemo(
+    () =>
+      hasFechaRegFilter
+        ? computeKpis(filteredRows, lectura?.fechaIso)
+        : kpis,
+    [hasFechaRegFilter, filteredRows, lectura?.fechaIso, kpis]
   );
 
   const fechaTurRange = useMemo(() => {
@@ -108,6 +133,8 @@ export default function App() {
     if (filters.search.trim()) count++;
     if (filters.fechaDesde) count++;
     if (filters.fechaHasta) count++;
+    if (filters.fechaRegDesde) count++;
+    if (filters.fechaRegHasta) count++;
     count += filters.dptos.length;
     count += filters.caps.length;
     count += filters.especialidades.length;
@@ -163,9 +190,16 @@ export default function App() {
     }
     if (filters.fechaDesde || filters.fechaHasta) {
       chips.push({
-        label: `Fecha: ${filters.fechaDesde || '...'} → ${filters.fechaHasta || '...'}`,
+        label: `FechaTur: ${filters.fechaDesde || '...'} → ${filters.fechaHasta || '...'}`,
         onRemove: () =>
           setFilters((f) => ({ ...f, fechaDesde: '', fechaHasta: '' })),
+      });
+    }
+    if (filters.fechaRegDesde || filters.fechaRegHasta) {
+      chips.push({
+        label: `FechaReg: ${filters.fechaRegDesde || '...'} → ${filters.fechaRegHasta || '...'}`,
+        onRemove: () =>
+          setFilters((f) => ({ ...f, fechaRegDesde: '', fechaRegHasta: '' })),
       });
     }
     const pushList = (
@@ -406,7 +440,7 @@ export default function App() {
               <KpiStrip kpis={kpis} loading={loading && rows.length === 0} />
               <ChartsPanel
                 rows={filteredRows}
-                kpis={kpis}
+                kpis={filteredKpis}
                 lecturaFechaIso={lectura?.fechaIso}
                 onDrillDown={handlePivotDrillDown}
               />
@@ -417,6 +451,7 @@ export default function App() {
 
               {activeTab === 'resumen' && (
                 <div className="space-y-5">
+                  <DailyLineCharts rows={filteredRows} />
                   <PivotTableBuilder
                     rows={filteredRows}
                     onDrillDown={handlePivotDrillDown}

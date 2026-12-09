@@ -27,6 +27,8 @@ export interface FilterState {
   search: string;
   fechaDesde: string;
   fechaHasta: string;
+  fechaRegDesde: string;
+  fechaRegHasta: string;
   dptos: string[];
   caps: string[];
   especialidades: string[];

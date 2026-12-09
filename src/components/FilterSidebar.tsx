@@ -137,6 +137,91 @@ function FacetSection({
   );
 }
 
+interface DateRangeSectionProps {
+  title: string;
+  desde: string;
+  hasta: string;
+  onChangeDesde: (value: string) => void;
+  onChangeHasta: (value: string) => void;
+  onClear: () => void;
+  defaultOpen?: boolean;
+}
+
+function DateRangeSection({
+  title,
+  desde,
+  hasta,
+  onChangeDesde,
+  onChangeHasta,
+  onClear,
+  defaultOpen = true,
+}: DateRangeSectionProps) {
+  const hasValue = Boolean(desde || hasta);
+  const [open, setOpen] = useState(defaultOpen || hasValue);
+
+  return (
+    <div className="border-b border-slate-200 py-3">
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="flex items-center gap-1.5 text-left text-xs font-semibold text-slate-800 hover:text-teal-700 transition-colors min-w-0 flex-1 py-1"
+        >
+          {open ? (
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          ) : (
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          )}
+          <span className="truncate">{title}</span>
+          {hasValue && (
+            <span className="ml-1 font-mono text-[11px] text-teal-700 tabular-nums shrink-0">
+              ({(desde ? 1 : 0) + (hasta ? 1 : 0)})
+            </span>
+          )}
+        </button>
+        {hasValue && (
+          <button
+            type="button"
+            onClick={onClear}
+            className="text-[11px] text-slate-500 hover:text-slate-900 whitespace-nowrap shrink-0 px-1 py-0.5"
+          >
+            Limpiar
+          </button>
+        )}
+      </div>
+
+      {open && (
+        <div className="mt-2 space-y-1.5">
+          <label className="flex items-center gap-2 text-xs text-slate-600">
+            <span className="w-10 text-[11px] text-slate-500 shrink-0">
+              Desde
+            </span>
+            <input
+              type="date"
+              aria-label={`${title} desde`}
+              value={desde}
+              onChange={(e) => onChangeDesde(e.target.value)}
+              className="flex-1 min-w-0 px-2 py-1 text-xs font-mono bg-slate-50 border border-slate-200 rounded-md focus:outline-none focus:border-teal-600 focus:bg-white text-slate-800"
+            />
+          </label>
+          <label className="flex items-center gap-2 text-xs text-slate-600">
+            <span className="w-10 text-[11px] text-slate-500 shrink-0">
+              Hasta
+            </span>
+            <input
+              type="date"
+              aria-label={`${title} hasta`}
+              value={hasta}
+              onChange={(e) => onChangeHasta(e.target.value)}
+              className="flex-1 min-w-0 px-2 py-1 text-xs font-mono bg-slate-50 border border-slate-200 rounded-md focus:outline-none focus:border-teal-600 focus:bg-white text-slate-800"
+            />
+          </label>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function FilterSidebar({
   allRows,
   filters,
@@ -205,6 +290,30 @@ export function FilterSidebar({
       </div>
 
       <div className="flex-1 overflow-y-auto px-4 pb-6">
+        <DateRangeSection
+          title="FechaTur"
+          desde={filters.fechaDesde}
+          hasta={filters.fechaHasta}
+          onChangeDesde={(v) => onChange({ ...filters, fechaDesde: v })}
+          onChangeHasta={(v) => onChange({ ...filters, fechaHasta: v })}
+          onClear={() =>
+            onChange({ ...filters, fechaDesde: '', fechaHasta: '' })
+          }
+          defaultOpen={true}
+        />
+
+        <DateRangeSection
+          title="FechaReg"
+          desde={filters.fechaRegDesde}
+          hasta={filters.fechaRegHasta}
+          onChangeDesde={(v) => onChange({ ...filters, fechaRegDesde: v })}
+          onChangeHasta={(v) => onChange({ ...filters, fechaRegHasta: v })}
+          onClear={() =>
+            onChange({ ...filters, fechaRegDesde: '', fechaRegHasta: '' })
+          }
+          defaultOpen={true}
+        />
+
         <FacetSection
           title="Departamento (DPTO)"
           options={facets.dpto}
