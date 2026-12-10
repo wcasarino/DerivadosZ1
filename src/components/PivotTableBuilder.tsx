@@ -10,15 +10,10 @@ interface PivotTableBuilderProps {
 
 type PivotSortCol =
   | { kind: 'caps' }
-  | { kind: 'sinUsar' }
-  | { kind: 'local' }
   | { kind: 'otroCaps' }
   | { kind: 'anotador'; key: string };
 
 interface RowStats {
-  total: number;
-  libre: number;
-  local: number;
   otroCaps: number;
   cells: Record<string, number>;
 }
@@ -26,14 +21,10 @@ interface RowStats {
 interface PivotCapsRow extends RowStats {
   key: string;
   label: string;
-  pctSinUsar: number;
 }
 
 function createStats(): RowStats {
   return {
-    total: 0,
-    libre: 0,
-    local: 0,
     otroCaps: 0,
     cells: {},
   };
@@ -47,13 +38,6 @@ function accumulateRow(stats: RowStats, r: DerivadoRow) {
     r.caps !== 'Sin CAPS' && r.anotador !== 'Sin anotador';
   const isSameCaps = hasCapsAndAnotador && anotNorm === capsNorm;
 
-  stats.total++;
-  if (slotNorm === 'libre') {
-    stats.libre++;
-  }
-  if (isSameCaps) {
-    stats.local++;
-  }
   if (slotNorm === 'asignado' && !isSameCaps) {
     stats.otroCaps++;
   }
@@ -61,13 +45,6 @@ function accumulateRow(stats: RowStats, r: DerivadoRow) {
   if (r.anotador !== 'Sin anotador' && !isSameCaps) {
     stats.cells[r.anotador] = (stats.cells[r.anotador] ?? 0) + 1;
   }
-}
-
-function fmtPct(n: number): string {
-  return `${n.toLocaleString('es-AR', {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  })}%`;
 }
 
 function fmtInt(n: number): string {
@@ -122,18 +99,13 @@ export function PivotTableBuilder({
         ...s,
         key: caps,
         label: caps,
-        pctSinUsar: s.total > 0 ? (s.libre / s.total) * 100 : 0,
       });
     }
-
-    const grandPctSinUsar =
-      grand.total > 0 ? (grand.libre / grand.total) * 100 : 0;
 
     return {
       colKeys,
       rows: builtRows,
       grand,
-      grandPctSinUsar,
       maxCellValue,
     };
   }, [rows]);
@@ -159,19 +131,8 @@ export function PivotTableBuilder({
         return a.label.localeCompare(b.label, 'es');
       }
 
-      let va = 0;
-      let vb = 0;
-      if (sortCol.kind === 'sinUsar') {
-        va = a.pctSinUsar;
-        vb = b.pctSinUsar;
-      } else if (sortCol.kind === 'local') {
-        va = a.local;
-        vb = b.local;
-      } else if (sortCol.kind === 'otroCaps') {
-        va = a.otroCaps;
-        vb = b.otroCaps;
-      }
-
+      const va = a.otroCaps;
+      const vb = b.otroCaps;
       if (va !== vb) return sortDir === 'asc' ? va - vb : vb - va;
       return a.label.localeCompare(b.label, 'es');
     });
@@ -209,35 +170,24 @@ export function PivotTableBuilder({
   };
 
   const handleExportXlsx = () => {
-    const headers = [
-      'CAPS',
-      'Sin Usar',
-      'Local',
-      'Otro CAPS',
-      ...pivot.colKeys,
-    ];
+    const headers = ['CAPS', 'Derivados', ...pivot.colKeys];
+    const totalDerivados = pivot.grand.otroCaps;
 
     const exportRows: (string | number)[][] = [];
     for (const row of sortedRows) {
       const rowNorm = row.label.trim().toLowerCase();
-      const rowAnotados = row.local + row.otroCaps;
       exportRows.push([
         row.label,
-        fmtPct(row.pctSinUsar),
-        `${row.local} (${fmtRoundedPct(row.local, rowAnotados)})`,
-        `${row.otroCaps} (${fmtRoundedPct(row.otroCaps, rowAnotados)})`,
+        `${row.otroCaps} (${fmtRoundedPct(row.otroCaps, totalDerivados)})`,
         ...pivot.colKeys.map((ck) =>
           ck.trim().toLowerCase() === rowNorm ? '' : row.cells[ck] ?? 0
         ),
       ]);
     }
 
-    const grandAnotados = pivot.grand.local + pivot.grand.otroCaps;
     exportRows.push([
       'Total General',
-      fmtPct(pivot.grandPctSinUsar),
-      `${pivot.grand.local} (${fmtRoundedPct(pivot.grand.local, grandAnotados)})`,
-      `${pivot.grand.otroCaps} (${fmtRoundedPct(pivot.grand.otroCaps, grandAnotados)})`,
+      `${totalDerivados} (${fmtRoundedPct(totalDerivados, totalDerivados)})`,
       ...pivot.colKeys.map((ck) => pivot.grand.cells[ck] ?? 0),
     ]);
 
@@ -270,7 +220,7 @@ export function PivotTableBuilder({
             Por CAPS
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            CAPS · Sin Usar, Local, Otro CAPS y Anotador
+            CAPS · Derivados y Anotador
           </p>
         </div>
 
@@ -325,26 +275,6 @@ export function PivotTableBuilder({
                     {renderSortIcon({ kind: 'caps' })}
                   </button>
                 </th>
-                <th className="px-3.5 py-2.5 text-right text-xs font-semibold text-amber-800 bg-amber-50/60 whitespace-nowrap min-w-[96px]">
-                  <button
-                    type="button"
-                    onClick={() => toggleSort({ kind: 'sinUsar' })}
-                    className="group inline-flex items-center justify-end gap-1 w-full hover:text-amber-950 transition-colors"
-                  >
-                    {renderSortIcon({ kind: 'sinUsar' })}
-                    <span>Sin Usar</span>
-                  </button>
-                </th>
-                <th className="px-3.5 py-2.5 text-right text-xs font-semibold text-teal-800 bg-teal-50/60 whitespace-nowrap min-w-[116px]">
-                  <button
-                    type="button"
-                    onClick={() => toggleSort({ kind: 'local' })}
-                    className="group inline-flex items-center justify-end gap-1 w-full hover:text-teal-950 transition-colors"
-                  >
-                    {renderSortIcon({ kind: 'local' })}
-                    <span>Local</span>
-                  </button>
-                </th>
                 <th className="px-3.5 py-2.5 text-right text-xs font-semibold text-sky-800 bg-sky-50/60 border-r border-slate-200 whitespace-nowrap min-w-[116px]">
                   <button
                     type="button"
@@ -352,7 +282,7 @@ export function PivotTableBuilder({
                     className="group inline-flex items-center justify-end gap-1 w-full hover:text-sky-950 transition-colors"
                   >
                     {renderSortIcon({ kind: 'otroCaps' })}
-                    <span>Otro CAPS</span>
+                    <span>Derivados</span>
                   </button>
                 </th>
                 {pivot.colKeys.map((ck) => (
@@ -395,19 +325,10 @@ export function PivotTableBuilder({
                         <span className="truncate block">{row.label}</span>
                       )}
                     </td>
-                    <td className="px-3.5 py-2 text-right font-mono tabular-nums text-amber-800 bg-amber-50/30 whitespace-nowrap">
-                      {fmtPct(row.pctSinUsar)}
-                    </td>
-                    <td className="px-3.5 py-2 text-right font-mono tabular-nums font-medium text-teal-800 bg-teal-50/30 whitespace-nowrap">
-                      <span>{fmtInt(row.local)}</span>{' '}
-                      <span className="text-[11px] font-normal text-teal-700/80">
-                        ({fmtRoundedPct(row.local, row.local + row.otroCaps)})
-                      </span>
-                    </td>
                     <td className="px-3.5 py-2 text-right font-mono tabular-nums font-medium text-sky-800 bg-sky-50/30 border-r border-slate-200 whitespace-nowrap">
                       <span>{fmtInt(row.otroCaps)}</span>{' '}
                       <span className="text-[11px] font-normal text-sky-700/80">
-                        ({fmtRoundedPct(row.otroCaps, row.local + row.otroCaps)})
+                        ({fmtRoundedPct(row.otroCaps, pivot.grand.otroCaps)})
                       </span>
                     </td>
                     {pivot.colKeys.map((ck) => {
@@ -439,19 +360,10 @@ export function PivotTableBuilder({
                 <td className="sticky left-0 z-30 bg-slate-100 px-4 py-2.5 border-r border-slate-200">
                   Total General ({pivot.rows.length.toLocaleString('es-AR')} CAPS)
                 </td>
-                <td className="px-3.5 py-2.5 text-right font-mono tabular-nums text-amber-800 bg-amber-50/40 whitespace-nowrap">
-                  {fmtPct(pivot.grandPctSinUsar)}
-                </td>
-                <td className="px-3.5 py-2.5 text-right font-mono tabular-nums text-teal-800 bg-teal-50/40 whitespace-nowrap">
-                  <span>{fmtInt(pivot.grand.local)}</span>{' '}
-                  <span className="text-[11px] font-medium text-teal-700/80">
-                    ({fmtRoundedPct(pivot.grand.local, pivot.grand.local + pivot.grand.otroCaps)})
-                  </span>
-                </td>
                 <td className="px-3.5 py-2.5 text-right font-mono tabular-nums text-sky-800 bg-sky-50/40 border-r border-slate-200 whitespace-nowrap">
                   <span>{fmtInt(pivot.grand.otroCaps)}</span>{' '}
                   <span className="text-[11px] font-medium text-sky-700/80">
-                    ({fmtRoundedPct(pivot.grand.otroCaps, pivot.grand.local + pivot.grand.otroCaps)})
+                    ({fmtRoundedPct(pivot.grand.otroCaps, pivot.grand.otroCaps)})
                   </span>
                 </td>
                 {pivot.colKeys.map((ck) => (

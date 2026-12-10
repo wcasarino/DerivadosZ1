@@ -20,6 +20,7 @@ type SortKey =
   | 'estadoTurno'
   | 'usuario'
   | 'fechaRegIso'
+  | 'dias'
   | 'anotador';
 
 type EstadoTurnoFilterValue = 'No Asistió' | 'Asistió' | 'Asignado';
@@ -47,6 +48,20 @@ function normalizeHoraForSort(hora: string): string {
 function truncateChars(text: string, maxChars = 20): string {
   if (text.length <= maxChars) return text;
   return `${text.slice(0, maxChars).trimEnd()}…`;
+}
+
+function computeDaysBetween(
+  fechaRegIso: string,
+  fechaTurIso: string
+): number | null {
+  if (!fechaRegIso || !fechaTurIso) return null;
+  const regParts = fechaRegIso.split('-').map(Number);
+  const turParts = fechaTurIso.split('-').map(Number);
+  if (regParts.length !== 3 || turParts.length !== 3) return null;
+  if (regParts.some(Number.isNaN) || turParts.some(Number.isNaN)) return null;
+  const regUtc = Date.UTC(regParts[0], regParts[1] - 1, regParts[2]);
+  const turUtc = Date.UTC(turParts[0], turParts[1] - 1, turParts[2]);
+  return Math.round((turUtc - regUtc) / 86400000);
 }
 
 function getDisplayEstadoTurno(
@@ -151,6 +166,15 @@ export function RecordsTable({ rows, lecturaFechaIso }: RecordsTableProps) {
         return sortDir === 'asc' ? cmp : -cmp;
       }
 
+      if (sortKey === 'dias') {
+        const da = computeDaysBetween(a.fechaRegIso, a.fechaTurIso);
+        const db = computeDaysBetween(b.fechaRegIso, b.fechaTurIso);
+        if (da === null && db === null) return 0;
+        if (da === null) return 1;
+        if (db === null) return -1;
+        return sortDir === 'asc' ? da - db : db - da;
+      }
+
       const va = a[sortKey] || '';
       const vb = b[sortKey] || '';
       const cmp = va.localeCompare(vb, 'es');
@@ -204,21 +228,26 @@ export function RecordsTable({ rows, lecturaFechaIso }: RecordsTableProps) {
       'EstadoTurno',
       'Usuario',
       'FechaReg',
+      'Días',
       'Anotador',
     ];
-    const data = sortedRows.map((r) => [
-      r.dpto,
-      r.caps,
-      r.especialidad,
-      r.profesional,
-      r.fechaTurIso ? formatIsoToDisplay(r.fechaTurIso) : r.fechaTurRaw,
-      r.hora,
-      r.paciente,
-      getDisplayEstadoTurno(r, lecturaFechaIso).label,
-      r.usuario,
-      r.fechaRegIso ? formatIsoToDisplay(r.fechaRegIso) : r.fechaRegRaw,
-      r.anotador,
-    ]);
+    const data = sortedRows.map((r) => {
+      const dias = computeDaysBetween(r.fechaRegIso, r.fechaTurIso);
+      return [
+        r.dpto,
+        r.caps,
+        r.especialidad,
+        r.profesional,
+        r.fechaTurIso ? formatIsoToDisplay(r.fechaTurIso) : r.fechaTurRaw,
+        r.hora,
+        r.paciente,
+        getDisplayEstadoTurno(r, lecturaFechaIso).label,
+        r.usuario,
+        r.fechaRegIso ? formatIsoToDisplay(r.fechaRegIso) : r.fechaRegRaw,
+        dias === null ? '' : dias,
+        r.anotador,
+      ];
+    });
     downloadXlsx(
       'derivados-filtrados.xlsx',
       'Registros de Derivados',
@@ -238,6 +267,7 @@ export function RecordsTable({ rows, lecturaFechaIso }: RecordsTableProps) {
     { key: 'estadoTurno', label: 'EstadoTurno' },
     { key: 'usuario', label: 'Usuario' },
     { key: 'fechaRegIso', label: 'FechaReg' },
+    { key: 'dias', label: 'Días' },
     { key: 'anotador', label: 'Anotador' },
   ];
 
@@ -428,6 +458,7 @@ export function RecordsTable({ rows, lecturaFechaIso }: RecordsTableProps) {
             <tbody className="divide-y divide-slate-100 text-xs">
               {pageRows.map((row) => {
                 const estadoInfo = getDisplayEstadoTurno(row, lecturaFechaIso);
+                const dias = computeDaysBetween(row.fechaRegIso, row.fechaTurIso);
 
                 return (
                   <tr key={row.id} className="hover:bg-slate-50/80 h-9">
@@ -480,6 +511,9 @@ export function RecordsTable({ rows, lecturaFechaIso }: RecordsTableProps) {
                       {row.fechaRegIso
                         ? formatIsoToDisplay(row.fechaRegIso)
                         : row.fechaRegRaw || '—'}
+                    </td>
+                    <td className="px-3.5 py-2 font-mono tabular-nums text-right text-slate-700 whitespace-nowrap">
+                      {dias === null ? '—' : dias.toLocaleString('es-AR')}
                     </td>
                     <td className="px-3.5 py-2 text-slate-600 whitespace-nowrap">
                       {row.anotador}

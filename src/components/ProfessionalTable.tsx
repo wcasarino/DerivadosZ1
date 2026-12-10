@@ -8,26 +8,19 @@ interface ProfessionalTableProps {
   onDrillDown?: (dim: PivotDimension, rawKey: string) => void;
 }
 
-type ProfessionalSortCol = 'profesional' | 'sinUsar' | 'local' | 'otroCaps';
+type ProfessionalSortCol = 'profesional' | 'otroCaps';
 
 interface ProfessionalStats {
-  total: number;
-  libre: number;
-  local: number;
   otroCaps: number;
 }
 
 interface ProfessionalRow extends ProfessionalStats {
   key: string;
   label: string;
-  pctSinUsar: number;
 }
 
 function createStats(): ProfessionalStats {
   return {
-    total: 0,
-    libre: 0,
-    local: 0,
     otroCaps: 0,
   };
 }
@@ -40,23 +33,9 @@ function accumulateRow(stats: ProfessionalStats, r: DerivadoRow) {
     r.caps !== 'Sin CAPS' && r.anotador !== 'Sin anotador';
   const isSameCaps = hasCapsAndAnotador && anotNorm === capsNorm;
 
-  stats.total++;
-  if (slotNorm === 'libre') {
-    stats.libre++;
-  }
-  if (isSameCaps) {
-    stats.local++;
-  }
   if (slotNorm === 'asignado' && !isSameCaps) {
     stats.otroCaps++;
   }
-}
-
-function fmtPct(n: number): string {
-  return `${n.toLocaleString('es-AR', {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  })}%`;
 }
 
 function fmtInt(n: number): string {
@@ -98,17 +77,12 @@ export function ProfessionalTable({ rows, onDrillDown }: ProfessionalTableProps)
         ...s,
         key: profesional,
         label: profesional,
-        pctSinUsar: s.total > 0 ? (s.libre / s.total) * 100 : 0,
       });
     }
-
-    const grandPctSinUsar =
-      grand.total > 0 ? (grand.libre / grand.total) * 100 : 0;
 
     return {
       rows: builtRows,
       grand,
-      grandPctSinUsar,
     };
   }, [rows]);
 
@@ -120,19 +94,8 @@ export function ProfessionalTable({ rows, onDrillDown }: ProfessionalTableProps)
         return sortDir === 'asc' ? cmp : -cmp;
       }
 
-      let va = 0;
-      let vb = 0;
-      if (sortCol === 'sinUsar') {
-        va = a.pctSinUsar;
-        vb = b.pctSinUsar;
-      } else if (sortCol === 'local') {
-        va = a.local;
-        vb = b.local;
-      } else if (sortCol === 'otroCaps') {
-        va = a.otroCaps;
-        vb = b.otroCaps;
-      }
-
+      const va = a.otroCaps;
+      const vb = b.otroCaps;
       if (va !== vb) return sortDir === 'asc' ? va - vb : vb - va;
       return a.label.localeCompare(b.label, 'es');
     });
@@ -162,25 +125,20 @@ export function ProfessionalTable({ rows, onDrillDown }: ProfessionalTableProps)
   };
 
   const handleExportXlsx = () => {
-    const headers = ['Profesional', 'Sin Usar', 'Local', 'Otro CAPS'];
+    const headers = ['Profesional', 'Derivados'];
+    const totalDerivados = summary.grand.otroCaps;
 
     const exportRows: (string | number)[][] = [];
     for (const row of sortedRows) {
-      const rowAnotados = row.local + row.otroCaps;
       exportRows.push([
         row.label,
-        fmtPct(row.pctSinUsar),
-        `${row.local} (${fmtRoundedPct(row.local, rowAnotados)})`,
-        `${row.otroCaps} (${fmtRoundedPct(row.otroCaps, rowAnotados)})`,
+        `${row.otroCaps} (${fmtRoundedPct(row.otroCaps, totalDerivados)})`,
       ]);
     }
 
-    const grandAnotados = summary.grand.local + summary.grand.otroCaps;
     exportRows.push([
       'Total General',
-      fmtPct(summary.grandPctSinUsar),
-      `${summary.grand.local} (${fmtRoundedPct(summary.grand.local, grandAnotados)})`,
-      `${summary.grand.otroCaps} (${fmtRoundedPct(summary.grand.otroCaps, grandAnotados)})`,
+      `${totalDerivados} (${fmtRoundedPct(totalDerivados, totalDerivados)})`,
     ]);
 
     downloadXlsx(
@@ -203,7 +161,7 @@ export function ProfessionalTable({ rows, onDrillDown }: ProfessionalTableProps)
             Por Profesional
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Profesional · Sin Usar, Local y Otro CAPS
+            Profesional · Derivados
           </p>
         </div>
 
@@ -245,26 +203,6 @@ export function ProfessionalTable({ rows, onDrillDown }: ProfessionalTableProps)
                     {renderSortIcon('profesional')}
                   </button>
                 </th>
-                <th className="px-3.5 py-2.5 text-right text-xs font-semibold text-amber-800 bg-amber-50/60 whitespace-nowrap min-w-[88px]">
-                  <button
-                    type="button"
-                    onClick={() => toggleSort('sinUsar')}
-                    className="group inline-flex items-center justify-end gap-1 w-full hover:text-amber-950 transition-colors"
-                  >
-                    {renderSortIcon('sinUsar')}
-                    <span>Sin Usar</span>
-                  </button>
-                </th>
-                <th className="px-3.5 py-2.5 text-right text-xs font-semibold text-teal-800 bg-teal-50/60 whitespace-nowrap min-w-[105px]">
-                  <button
-                    type="button"
-                    onClick={() => toggleSort('local')}
-                    className="group inline-flex items-center justify-end gap-1 w-full hover:text-teal-950 transition-colors"
-                  >
-                    {renderSortIcon('local')}
-                    <span>Local</span>
-                  </button>
-                </th>
                 <th className="px-3.5 py-2.5 text-right text-xs font-semibold text-sky-800 bg-sky-50/60 whitespace-nowrap min-w-[105px]">
                   <button
                     type="button"
@@ -272,7 +210,7 @@ export function ProfessionalTable({ rows, onDrillDown }: ProfessionalTableProps)
                     className="group inline-flex items-center justify-end gap-1 w-full hover:text-sky-950 transition-colors"
                   >
                     {renderSortIcon('otroCaps')}
-                    <span>Otro CAPS</span>
+                    <span>Derivados</span>
                   </button>
                 </th>
               </tr>
@@ -300,19 +238,10 @@ export function ProfessionalTable({ rows, onDrillDown }: ProfessionalTableProps)
                       </span>
                     )}
                   </td>
-                  <td className="px-3.5 py-2 text-right font-mono tabular-nums text-amber-800 bg-amber-50/30 whitespace-nowrap">
-                    {fmtPct(row.pctSinUsar)}
-                  </td>
-                  <td className="px-3.5 py-2 text-right font-mono tabular-nums font-medium text-teal-800 bg-teal-50/30 whitespace-nowrap">
-                    <span>{fmtInt(row.local)}</span>{' '}
-                    <span className="text-[11px] font-normal text-teal-700/80">
-                      ({fmtRoundedPct(row.local, row.local + row.otroCaps)})
-                    </span>
-                  </td>
                   <td className="px-3.5 py-2 text-right font-mono tabular-nums font-medium text-sky-800 bg-sky-50/30 whitespace-nowrap">
                     <span>{fmtInt(row.otroCaps)}</span>{' '}
                     <span className="text-[11px] font-normal text-sky-700/80">
-                      ({fmtRoundedPct(row.otroCaps, row.local + row.otroCaps)})
+                      ({fmtRoundedPct(row.otroCaps, summary.grand.otroCaps)})
                     </span>
                   </td>
                 </tr>
@@ -324,19 +253,10 @@ export function ProfessionalTable({ rows, onDrillDown }: ProfessionalTableProps)
                 <td className="sticky left-0 z-30 bg-slate-100 px-4 py-2.5 border-r border-slate-200">
                   Total General ({sortedRows.length.toLocaleString('es-AR')} profesionales)
                 </td>
-                <td className="px-3.5 py-2.5 text-right font-mono tabular-nums text-amber-800 bg-amber-50/40 whitespace-nowrap">
-                  {fmtPct(summary.grandPctSinUsar)}
-                </td>
-                <td className="px-3.5 py-2.5 text-right font-mono tabular-nums text-teal-800 bg-teal-50/40 whitespace-nowrap">
-                  <span>{fmtInt(summary.grand.local)}</span>{' '}
-                  <span className="text-[11px] font-medium text-teal-700/80">
-                    ({fmtRoundedPct(summary.grand.local, summary.grand.local + summary.grand.otroCaps)})
-                  </span>
-                </td>
                 <td className="px-3.5 py-2.5 text-right font-mono tabular-nums text-sky-800 bg-sky-50/40 whitespace-nowrap">
                   <span>{fmtInt(summary.grand.otroCaps)}</span>{' '}
                   <span className="text-[11px] font-medium text-sky-700/80">
-                    ({fmtRoundedPct(summary.grand.otroCaps, summary.grand.local + summary.grand.otroCaps)})
+                    ({fmtRoundedPct(summary.grand.otroCaps, summary.grand.otroCaps)})
                   </span>
                 </td>
               </tr>
