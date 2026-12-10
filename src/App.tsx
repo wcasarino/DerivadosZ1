@@ -19,8 +19,12 @@ import {
   INITIAL_FILTERS,
 } from './utils/analytics';
 import { exportElementToPdf } from './utils/pdfExport';
+import { AnotadorTable } from './components/AnotadorTable';
 import { ChartsPanel } from './components/ChartsPanel';
-import { DailyLineCharts } from './components/DailyLineCharts';
+import {
+  ChartDaySelection,
+  DailyLineCharts,
+} from './components/DailyLineCharts';
 import { FilterSidebar } from './components/FilterSidebar';
 import { KpiStrip } from './components/KpiStrip';
 import { PivotTableBuilder } from './components/PivotTableBuilder';
@@ -37,10 +41,28 @@ export default function App() {
   const [rows, setRows] = useState<DerivadoRow[]>([]);
 
   const [filters, setFilters] = useState<FilterState>(INITIAL_FILTERS);
+  const [selectedDayFilter, setSelectedDayFilter] =
+    useState<ChartDaySelection | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>('resumen');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState<boolean>(false);
   const [exportingPdf, setExportingPdf] = useState<boolean>(false);
   const graficosReportRef = useRef<HTMLDivElement>(null);
+
+  const handleSelectChartDay = useCallback(
+    (chart: 'fechaTur' | 'fechaReg', dateIso: string) => {
+      setSelectedDayFilter((prev) =>
+        prev && prev.chart === chart && prev.dateIso === dateIso
+          ? null
+          : { chart, dateIso }
+      );
+    },
+    []
+  );
+
+  const handleResetAllFilters = useCallback(() => {
+    setFilters(INITIAL_FILTERS);
+    setSelectedDayFilter(null);
+  }, []);
 
   const handleDownloadDashboardPdf = useCallback(async () => {
     if (activeTab !== 'graficos' || !graficosReportRef.current || exportingPdf) {
@@ -85,11 +107,26 @@ export default function App() {
     [rows, filters]
   );
 
+  const tableRows = useMemo(() => {
+    if (!selectedDayFilter) return filteredRows;
+    if (selectedDayFilter.chart === 'fechaTur') {
+      return filteredRows.filter(
+        (r) => r.fechaTurIso === selectedDayFilter.dateIso
+      );
+    }
+    return filteredRows.filter(
+      (r) => r.fechaRegIso === selectedDayFilter.dateIso
+    );
+  }, [filteredRows, selectedDayFilter]);
+
   const hasFechaRegFilter = Boolean(
     filters.fechaRegDesde || filters.fechaRegHasta
   );
 
   const kpiRows = useMemo(() => {
+    if (selectedDayFilter) {
+      return tableRows;
+    }
     if (!hasFechaRegFilter) return filteredRows;
     const kpiFilters: FilterState = {
       ...filters,
@@ -99,19 +136,18 @@ export default function App() {
       fechaRegHasta: '',
     };
     return filterRows(rows, kpiFilters);
-  }, [rows, filters, filteredRows, hasFechaRegFilter]);
+  }, [
+    selectedDayFilter,
+    tableRows,
+    hasFechaRegFilter,
+    filteredRows,
+    filters,
+    rows,
+  ]);
 
   const kpis = useMemo(
     () => computeKpis(kpiRows, lectura?.fechaIso),
     [kpiRows, lectura?.fechaIso]
-  );
-
-  const filteredKpis = useMemo(
-    () =>
-      hasFechaRegFilter
-        ? computeKpis(filteredRows, lectura?.fechaIso)
-        : kpis,
-    [hasFechaRegFilter, filteredRows, lectura?.fechaIso, kpis]
   );
 
   const fechaTurRange = useMemo(() => {
@@ -135,6 +171,7 @@ export default function App() {
     if (filters.fechaHasta) count++;
     if (filters.fechaRegDesde) count++;
     if (filters.fechaRegHasta) count++;
+    if (selectedDayFilter) count++;
     count += filters.dptos.length;
     count += filters.caps.length;
     count += filters.especialidades.length;
@@ -143,7 +180,7 @@ export default function App() {
     count += filters.estadosTurno.length;
     count += filters.anotadores.length;
     return count;
-  }, [filters]);
+  }, [filters, selectedDayFilter]);
 
   const handlePivotDrillDown = useCallback(
     (dim: PivotDimension, rawKey: string) => {
@@ -229,15 +266,26 @@ export default function App() {
     };
 
     pushList('DPTO', filters.dptos, 'dptos');
-    pushList('CAPS', filters.caps, 'caps');
+    pushList('DESTINO', filters.caps, 'caps');
+    pushList('ANOTADOR', filters.anotadores, 'anotadores');
     pushList('Esp.', filters.especialidades, 'especialidades');
     pushList('Prof.', filters.profesionales, 'profesionales');
     pushList('Slot', filters.estadosSlot, 'estadosSlot');
     pushList('Turno', filters.estadosTurno, 'estadosTurno');
-    pushList('Anot.', filters.anotadores, 'anotadores');
+
+    if (selectedDayFilter) {
+      chips.push({
+        label: `${
+          selectedDayFilter.chart === 'fechaTur'
+            ? 'Día del Turno'
+            : 'Día que se Anotó'
+        }: ${formatIsoToDisplay(selectedDayFilter.dateIso)}`,
+        onRemove: () => setSelectedDayFilter(null),
+      });
+    }
 
     return chips;
-  }, [filters]);
+  }, [filters, selectedDayFilter]);
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
@@ -356,7 +404,7 @@ export default function App() {
           allRows={rows}
           filters={filters}
           onChange={setFilters}
-          onReset={() => setFilters(INITIAL_FILTERS)}
+          onReset={handleResetAllFilters}
           activeFilterCount={activeFilterCount}
           mobileOpen={mobileFiltersOpen}
           onCloseMobile={() => setMobileFiltersOpen(false)}
@@ -406,7 +454,7 @@ export default function App() {
               ))}
               <button
                 type="button"
-                onClick={() => setFilters(INITIAL_FILTERS)}
+                onClick={handleResetAllFilters}
                 className="text-xs font-medium text-teal-700 hover:text-teal-900 px-2 py-1"
               >
                 Limpiar todos
@@ -439,8 +487,7 @@ export default function App() {
             <div ref={graficosReportRef} className="space-y-5">
               <KpiStrip kpis={kpis} loading={loading && rows.length === 0} />
               <ChartsPanel
-                rows={filteredRows}
-                kpis={filteredKpis}
+                rows={tableRows}
                 lecturaFechaIso={lectura?.fechaIso}
                 onDrillDown={handlePivotDrillDown}
               />
@@ -451,18 +498,26 @@ export default function App() {
 
               {activeTab === 'resumen' && (
                 <div className="space-y-5">
-                  <DailyLineCharts rows={filteredRows} />
-                  <PivotTableBuilder
+                  <DailyLineCharts
                     rows={filteredRows}
+                    selectedDay={selectedDayFilter}
+                    onSelectDay={handleSelectChartDay}
+                  />
+                  <PivotTableBuilder
+                    rows={tableRows}
                     onDrillDown={handlePivotDrillDown}
                   />
-                  <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
+                  <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">
+                    <AnotadorTable
+                      rows={tableRows}
+                      onDrillDown={handlePivotDrillDown}
+                    />
                     <SpecialtyTable
-                      rows={filteredRows}
+                      rows={tableRows}
                       onDrillDown={handlePivotDrillDown}
                     />
                     <ProfessionalTable
-                      rows={filteredRows}
+                      rows={tableRows}
                       onDrillDown={handlePivotDrillDown}
                     />
                   </div>
@@ -470,10 +525,17 @@ export default function App() {
               )}
 
               {activeTab === 'registros' && (
-                <RecordsTable
-                  rows={filteredRows}
-                  lecturaFechaIso={lectura?.fechaIso}
-                />
+                <div className="space-y-5">
+                  <DailyLineCharts
+                    rows={filteredRows}
+                    selectedDay={selectedDayFilter}
+                    onSelectDay={handleSelectChartDay}
+                  />
+                  <RecordsTable
+                    rows={tableRows}
+                    lecturaFechaIso={lectura?.fechaIso}
+                  />
+                </div>
               )}
             </>
           )}

@@ -440,18 +440,31 @@ export interface FacetOption {
   count: number;
 }
 
+export type FacetRowKey = keyof Pick<
+  DerivadoRow,
+  | 'dpto'
+  | 'caps'
+  | 'especialidad'
+  | 'profesional'
+  | 'estadoSlot'
+  | 'estadoTurno'
+  | 'anotador'
+>;
+
+export type FacetFilterField = keyof Pick<
+  FilterState,
+  | 'dptos'
+  | 'caps'
+  | 'especialidades'
+  | 'profesionales'
+  | 'estadosSlot'
+  | 'estadosTurno'
+  | 'anotadores'
+>;
+
 export function getFacetOptions(
   rows: DerivadoRow[],
-  key: keyof Pick<
-    DerivadoRow,
-    | 'dpto'
-    | 'caps'
-    | 'especialidad'
-    | 'profesional'
-    | 'estadoSlot'
-    | 'estadoTurno'
-    | 'anotador'
-  >
+  key: FacetRowKey
 ): FacetOption[] {
   const counts = new Map<string, number>();
   for (const r of rows) {
@@ -461,6 +474,50 @@ export function getFacetOptions(
   return Array.from(counts.entries())
     .map(([value, count]) => ({ value, count }))
     .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value, 'es'));
+}
+
+export function getCrossFilteredFacetOptions(
+  allRows: DerivadoRow[],
+  masterValues: string[],
+  filters: FilterState,
+  rowKey: FacetRowKey,
+  filterField: FacetFilterField
+): FacetOption[] {
+  const subset = filterRows(allRows, { ...filters, [filterField]: [] });
+  const counts = new Map<string, number>();
+  for (const r of subset) {
+    const val = r[rowKey];
+    counts.set(val, (counts.get(val) ?? 0) + 1);
+  }
+  return masterValues
+    .map((value) => ({ value, count: counts.get(value) ?? 0 }))
+    .sort((a, b) => {
+      const aAvail = a.count > 0 ? 1 : 0;
+      const bAvail = b.count > 0 ? 1 : 0;
+      if (aAvail !== bAvail) return bAvail - aAvail;
+      return b.count - a.count || a.value.localeCompare(b.value, 'es');
+    });
+}
+
+export function getCrossFilteredDateBounds(
+  allRows: DerivadoRow[],
+  filters: FilterState,
+  dateField: 'fechaTur' | 'fechaReg'
+): { min: string; max: string } {
+  const relaxedFilters: FilterState =
+    dateField === 'fechaTur'
+      ? { ...filters, fechaDesde: '', fechaHasta: '' }
+      : { ...filters, fechaRegDesde: '', fechaRegHasta: '' };
+  const subset = filterRows(allRows, relaxedFilters);
+  let min = '';
+  let max = '';
+  for (const r of subset) {
+    const iso = dateField === 'fechaTur' ? r.fechaTurIso : r.fechaRegIso;
+    if (!iso) continue;
+    if (!min || iso < min) min = iso;
+    if (!max || iso > max) max = iso;
+  }
+  return { min, max };
 }
 
 export function downloadXlsx(

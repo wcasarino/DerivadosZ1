@@ -192,8 +192,8 @@ export function PivotTableBuilder({
     ]);
 
     downloadXlsx(
-      'por-caps.xlsx',
-      'Por CAPS',
+      'por-caps-destino.xlsx',
+      'Por CAPS Destino',
       headers,
       exportRows
     );
@@ -210,17 +210,17 @@ export function PivotTableBuilder({
 
   return (
     <section
-      aria-label="Por CAPS"
+      aria-label="Por CAPS Destino"
       className="bg-white border border-slate-200 rounded-lg overflow-hidden"
     >
       {/* Header */}
       <div className="px-4 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-slate-900">
-            Por CAPS
+            Por CAPS Destino
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            CAPS · Derivados y Anotador
+            CAPS Destino · Derivados y Anotador
           </p>
         </div>
 

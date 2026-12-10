@@ -2,8 +2,15 @@ import { useMemo, useState } from 'react';
 import { formatIsoToDisplay } from '../services/sheets';
 import { DerivadoRow } from '../types/dashboard';
 
+export interface ChartDaySelection {
+  chart: 'fechaTur' | 'fechaReg';
+  dateIso: string;
+}
+
 interface DailyLineChartsProps {
   rows: DerivadoRow[];
+  selectedDay?: ChartDaySelection | null;
+  onSelectDay?: (chart: 'fechaTur' | 'fechaReg', dateIso: string) => void;
 }
 
 interface DailyPoint {
@@ -21,6 +28,8 @@ interface LineChartCardProps {
   accentBgClass: string;
   accentTextClass: string;
   gradientId: string;
+  selectedDateIso?: string | null;
+  onSelectDate?: (dateIso: string) => void;
 }
 
 function toShortDate(iso: string): string {
@@ -88,6 +97,8 @@ function LineChartCard({
   accentBgClass,
   accentTextClass,
   gradientId,
+  selectedDateIso,
+  onSelectDate,
 }: LineChartCardProps) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
@@ -155,6 +166,14 @@ function LineChartCard({
   const activePoint =
     hoveredIdx !== null && coords[hoveredIdx] ? coords[hoveredIdx] : null;
 
+  const selectedPoint = useMemo(
+    () =>
+      selectedDateIso
+        ? coords.find((c) => c.dateIso === selectedDateIso) ?? null
+        : null,
+    [coords, selectedDateIso]
+  );
+
   const showPointLabels = coords.length <= 16;
 
   return (
@@ -179,6 +198,19 @@ function LineChartCard({
                 {activePoint.count.toLocaleString('es-AR')}
               </span>
             </div>
+          ) : selectedPoint ? (
+            <button
+              type="button"
+              onClick={() => onSelectDate?.(selectedPoint.dateIso)}
+              title="Clic para quitar filtro de este día"
+              className={`text-[11px] font-mono tabular-nums border border-slate-200 rounded px-2 py-1 whitespace-nowrap ${accentBgClass} ${accentTextClass} hover:opacity-85 transition-opacity`}
+            >
+              <span className="font-semibold">{selectedPoint.fullLabel}</span> ·{' '}
+              <span className="font-semibold">
+                {selectedPoint.count.toLocaleString('es-AR')}
+              </span>{' '}
+              ×
+            </button>
           ) : (
             <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums">
               <span
@@ -258,8 +290,21 @@ function LineChartCard({
               />
             )}
 
+            {/* Selected day vertical guide */}
+            {selectedPoint && (
+              <line
+                x1={selectedPoint.x}
+                y1={padTop}
+                x2={selectedPoint.x}
+                y2={padTop + plotH}
+                stroke={accentColor}
+                strokeOpacity={0.5}
+                strokeWidth={1.5}
+              />
+            )}
+
             {/* Hover vertical guide */}
-            {activePoint && (
+            {activePoint && activePoint.idx !== selectedPoint?.idx && (
               <line
                 x1={activePoint.x}
                 y1={padTop}
@@ -280,6 +325,8 @@ function LineChartCard({
                 if (idx === 0) anchor = 'start';
                 else if (idx === coords.length - 1) anchor = 'end';
               }
+              const isHighlighted =
+                activePoint?.idx === idx || selectedPoint?.idx === idx;
               return (
                 <text
                   key={c.dateIso}
@@ -287,7 +334,7 @@ function LineChartCard({
                   y={height - 10}
                   textAnchor={anchor}
                   className={`font-mono text-[10px] ${
-                    activePoint?.idx === idx
+                    isHighlighted
                       ? 'fill-slate-900 font-semibold'
                       : 'fill-slate-500'
                   }`}
@@ -300,23 +347,43 @@ function LineChartCard({
             {/* Points + optional inline counts */}
             {coords.map((c) => {
               const isHovered = activePoint?.idx === c.idx;
+              const isSelected = selectedPoint?.idx === c.idx;
               return (
                 <g key={c.dateIso}>
+                  {isSelected && (
+                    <circle
+                      cx={c.x}
+                      cy={c.y}
+                      r={9}
+                      fill={accentColor}
+                      fillOpacity={0.18}
+                    />
+                  )}
                   <circle
                     cx={c.x}
                     cy={c.y}
-                    r={isHovered ? 5 : coords.length > 35 ? 2.5 : 3.5}
-                    fill={isHovered ? '#ffffff' : accentColor}
+                    r={
+                      isSelected
+                        ? 5.5
+                        : isHovered
+                          ? 5
+                          : coords.length > 35
+                            ? 2.5
+                            : 3.5
+                    }
+                    fill={isHovered || isSelected ? '#ffffff' : accentColor}
                     stroke={accentColor}
-                    strokeWidth={isHovered ? 2.5 : 1.5}
+                    strokeWidth={isSelected ? 3 : isHovered ? 2.5 : 1.5}
                   />
-                  {(showPointLabels || isHovered) && (
+                  {(showPointLabels || isHovered || isSelected) && (
                     <text
                       x={c.x}
-                      y={Math.max(11, c.y - 9)}
+                      y={Math.max(11, c.y - (isSelected ? 11 : 9))}
                       textAnchor="middle"
                       className={`font-mono text-[10px] font-semibold ${
-                        isHovered ? 'fill-slate-900' : 'fill-slate-600'
+                        isHovered || isSelected
+                          ? 'fill-slate-900'
+                          : 'fill-slate-600'
                       }`}
                     >
                       {c.count}
@@ -326,7 +393,7 @@ function LineChartCard({
               );
             })}
 
-            {/* Invisible interactive hover bands for smooth day-by-day scrubbing */}
+            {/* Invisible interactive bands for smooth hover & click filtering */}
             {coords.map((c, idx) => {
               const prevX = idx === 0 ? padLeft : (coords[idx - 1].x + c.x) / 2;
               const nextX =
@@ -335,6 +402,7 @@ function LineChartCard({
                   : (c.x + coords[idx + 1].x) / 2;
               const bandX = Math.max(padLeft, prevX);
               const bandW = Math.max(1, nextX - bandX);
+              const isSelected = selectedPoint?.idx === c.idx;
               return (
                 <rect
                   key={`hit-${c.dateIso}`}
@@ -343,10 +411,21 @@ function LineChartCard({
                   width={bandW}
                   height={plotH + padBottom}
                   fill="transparent"
-                  className="cursor-crosshair"
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={isSelected}
+                  aria-label={`${title} ${c.fullLabel}: ${c.count} registros`}
+                  className="cursor-pointer focus:outline-none"
                   onMouseEnter={() => setHoveredIdx(idx)}
+                  onClick={() => onSelectDate?.(c.dateIso)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onSelectDate?.(c.dateIso);
+                    }
+                  }}
                 >
-                  <title>{`${c.fullLabel}: ${c.count.toLocaleString('es-AR')} registros`}</title>
+                  <title>{`${c.fullLabel}: ${c.count.toLocaleString('es-AR')} registros (${isSelected ? 'clic para quitar filtro' : 'clic para filtrar tablas y KPIs'})`}</title>
                 </rect>
               );
             })}
@@ -357,7 +436,11 @@ function LineChartCard({
   );
 }
 
-export function DailyLineCharts({ rows }: DailyLineChartsProps) {
+export function DailyLineCharts({
+  rows,
+  selectedDay,
+  onSelectDay,
+}: DailyLineChartsProps) {
   const fechaTurSeries = useMemo(
     () => buildDailySeries(rows, (r) => r.fechaTurIso),
     [rows]
@@ -372,22 +455,30 @@ export function DailyLineCharts({ rows }: DailyLineChartsProps) {
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
       <LineChartCard
         title="Día del Turno"
-        subtitle="Cantidad de FechaTur por día con valor en FechaReg"
+        subtitle="Cantidad de FechaTur por día con valor en FechaReg · Clic para filtrar"
         points={fechaTurSeries}
         accentColor="#0f766e"
         accentBgClass="bg-teal-50"
         accentTextClass="text-teal-700"
         gradientId="daily-fechatur-grad"
+        selectedDateIso={
+          selectedDay?.chart === 'fechaTur' ? selectedDay.dateIso : null
+        }
+        onSelectDate={(dateIso) => onSelectDay?.('fechaTur', dateIso)}
       />
 
       <LineChartCard
         title="Día que se Anotó"
-        subtitle="Cantidad de FechaReg por día (sin hora)"
+        subtitle="Cantidad de FechaReg por día (sin hora) · Clic para filtrar"
         points={fechaRegSeries}
         accentColor="#0284c7"
         accentBgClass="bg-sky-50"
         accentTextClass="text-sky-700"
         gradientId="daily-fechareg-grad"
+        selectedDateIso={
+          selectedDay?.chart === 'fechaReg' ? selectedDay.dateIso : null
+        }
+        onSelectDate={(dateIso) => onSelectDay?.('fechaReg', dateIso)}
       />
     </div>
   );
