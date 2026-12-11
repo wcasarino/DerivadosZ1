@@ -31,6 +31,7 @@ import { PivotTableBuilder } from './components/PivotTableBuilder';
 import { ProfessionalTable } from './components/ProfessionalTable';
 import { RecordsTable } from './components/RecordsTable';
 import { SpecialtyTable } from './components/SpecialtyTable';
+import { UsuarioTable } from './components/UsuarioTable';
 
 type ActiveTab = 'resumen' | 'registros' | 'graficos';
 
@@ -179,6 +180,7 @@ export default function App() {
     count += filters.estadosSlot.length;
     count += filters.estadosTurno.length;
     count += filters.anotadores.length;
+    count += filters.usuarios.length;
     return count;
   }, [filters, selectedDayFilter]);
 
@@ -205,6 +207,8 @@ export default function App() {
             return { ...prev, estadosTurno: toggle(prev.estadosTurno) };
           case 'anotador':
             return { ...prev, anotadores: toggle(prev.anotadores) };
+          case 'usuario':
+            return { ...prev, usuarios: toggle(prev.usuarios) };
           case 'fechaTurIso':
             return prev.fechaDesde === rawKey && prev.fechaHasta === rawKey
               ? { ...prev, fechaDesde: '', fechaHasta: '' }
@@ -251,6 +255,7 @@ export default function App() {
         | 'estadosSlot'
         | 'estadosTurno'
         | 'anotadores'
+        | 'usuarios'
       >
     ) => {
       for (const val of items) {
@@ -268,6 +273,7 @@ export default function App() {
     pushList('DPTO', filters.dptos, 'dptos');
     pushList('DESTINO', filters.caps, 'caps');
     pushList('ANOTADOR', filters.anotadores, 'anotadores');
+    pushList('Usuario', filters.usuarios, 'usuarios');
     pushList('Esp.', filters.especialidades, 'especialidades');
     pushList('Prof.', filters.profesionales, 'profesionales');
     pushList('Slot', filters.estadosSlot, 'estadosSlot');
@@ -508,10 +514,16 @@ export default function App() {
                     onDrillDown={handlePivotDrillDown}
                   />
                   <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">
-                    <AnotadorTable
-                      rows={tableRows}
-                      onDrillDown={handlePivotDrillDown}
-                    />
+                    <div className="space-y-5 min-w-0">
+                      <AnotadorTable
+                        rows={tableRows}
+                        onDrillDown={handlePivotDrillDown}
+                      />
+                      <UsuarioTable
+                        rows={tableRows}
+                        onDrillDown={handlePivotDrillDown}
+                      />
+                    </div>
                     <SpecialtyTable
                       rows={tableRows}
                       onDrillDown={handlePivotDrillDown}

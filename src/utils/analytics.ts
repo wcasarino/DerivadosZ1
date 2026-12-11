@@ -25,6 +25,7 @@ export const INITIAL_FILTERS: FilterState = {
   estadosSlot: [],
   estadosTurno: [],
   anotadores: [],
+  usuarios: [],
 };
 
 export const DIMENSION_LABELS: Record<PivotDimension, string> = {
@@ -37,6 +38,7 @@ export const DIMENSION_LABELS: Record<PivotDimension, string> = {
   estadoSlot: 'Estado de Slot',
   estadoTurno: 'Estado de Turno',
   anotador: 'Anotador',
+  usuario: 'Usuario',
 };
 
 export const MEASURE_LABELS: Record<PivotMeasure, string> = {
@@ -68,6 +70,8 @@ export function getDimensionRawValue(row: DerivadoRow, dim: PivotDimension): str
       return row.estadoTurno;
     case 'anotador':
       return row.anotador;
+    case 'usuario':
+      return row.usuario.trim() || 'Sin usuario';
   }
 }
 
@@ -86,6 +90,7 @@ export function filterRows(rows: DerivadoRow[], filters: FilterState): DerivadoR
   const hasSlot = filters.estadosSlot.length > 0;
   const hasTurno = filters.estadosTurno.length > 0;
   const hasAnot = filters.anotadores.length > 0;
+  const hasUsuario = filters.usuarios.length > 0;
 
   const dptoSet = hasDpto ? new Set(filters.dptos) : null;
   const capsSet = hasCaps ? new Set(filters.caps) : null;
@@ -94,6 +99,7 @@ export function filterRows(rows: DerivadoRow[], filters: FilterState): DerivadoR
   const slotSet = hasSlot ? new Set(filters.estadosSlot) : null;
   const turnoSet = hasTurno ? new Set(filters.estadosTurno) : null;
   const anotSet = hasAnot ? new Set(filters.anotadores) : null;
+  const usuarioSet = hasUsuario ? new Set(filters.usuarios) : null;
 
   return rows.filter((row) => {
     if (dptoSet && !dptoSet.has(row.dpto)) return false;
@@ -103,6 +109,10 @@ export function filterRows(rows: DerivadoRow[], filters: FilterState): DerivadoR
     if (slotSet && !slotSet.has(row.estadoSlot)) return false;
     if (turnoSet && !turnoSet.has(row.estadoTurno)) return false;
     if (anotSet && !anotSet.has(row.anotador)) return false;
+    if (usuarioSet) {
+      const uVal = row.usuario.trim() || 'Sin usuario';
+      if (!usuarioSet.has(uVal)) return false;
+    }
 
     if (filters.fechaDesde && row.fechaTurIso && row.fechaTurIso < filters.fechaDesde) {
       return false;

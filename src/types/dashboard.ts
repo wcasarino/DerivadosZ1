@@ -36,6 +36,7 @@ export interface FilterState {
   estadosSlot: string[];
   estadosTurno: string[];
   anotadores: string[];
+  usuarios: string[];
 }
 
 export type PivotDimension =
@@ -47,7 +48,8 @@ export type PivotDimension =
   | 'fechaTurMes'
   | 'estadoSlot'
   | 'estadoTurno'
-  | 'anotador';
+  | 'anotador'
+  | 'usuario';
 
 export type PivotColumnDimension = PivotDimension | 'none';
 
