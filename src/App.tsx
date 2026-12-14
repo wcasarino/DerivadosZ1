@@ -49,7 +49,7 @@ export default function App() {
   const [desktopFiltersCollapsed, setDesktopFiltersCollapsed] =
     useState<boolean>(false);
   const [exportingPdf, setExportingPdf] = useState<boolean>(false);
-  const graficosReportRef = useRef<HTMLDivElement>(null);
+  const reportRef = useRef<HTMLDivElement>(null);
 
   const handleSelectChartDay = useCallback(
     (chart: 'fechaTur' | 'fechaReg', dateIso: string) => {
@@ -67,21 +67,23 @@ export default function App() {
     setSelectedDayFilter(null);
   }, []);
 
+  const canExportPdf = activeTab === 'resumen' || activeTab === 'graficos';
+
   const handleDownloadDashboardPdf = useCallback(async () => {
-    if (activeTab !== 'graficos' || !graficosReportRef.current || exportingPdf) {
+    if (!canExportPdf || !reportRef.current || exportingPdf) {
       return;
     }
     setExportingPdf(true);
     try {
-      await exportElementToPdf(
-        graficosReportRef.current,
-        'tablero-derivados-graficos.pdf',
-        '#f8fafc'
-      );
+      const filename =
+        activeTab === 'resumen'
+          ? 'tablero-derivados-por-caps.pdf'
+          : 'tablero-derivados-graficos.pdf';
+      await exportElementToPdf(reportRef.current, filename, '#f8fafc');
     } finally {
       setExportingPdf(false);
     }
-  }, [activeTab, exportingPdf]);
+  }, [activeTab, canExportPdf, exportingPdf]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -420,11 +422,13 @@ export default function App() {
           <button
             type="button"
             onClick={() => void handleDownloadDashboardPdf()}
-            disabled={activeTab !== 'graficos' || loading || exportingPdf}
+            disabled={!canExportPdf || loading || exportingPdf}
             title={
-              activeTab === 'graficos'
-                ? 'Descargar KPIs y Gráficos en PDF'
-                : 'Disponible solo en la sección Gráficos'
+              activeTab === 'resumen'
+                ? 'Descargar tablero Por CAPS en PDF'
+                : activeTab === 'graficos'
+                  ? 'Descargar KPIs y Gráficos en PDF'
+                  : 'Disponible en las secciones Por CAPS y Gráficos'
             }
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
           >
@@ -475,8 +479,8 @@ export default function App() {
             ))}
           </div>
 
-          {/* Active Filter Controls */}
-          {activeFilterChips.length > 0 && (
+          {/* Active Filter Controls (outside report capture for Registros / Gráficos) */}
+          {activeTab !== 'resumen' && activeFilterChips.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs text-slate-500 mr-1">
                 Filtros aplicados:
@@ -523,8 +527,8 @@ export default function App() {
           )}
 
           {/* KPI Strip + View Content */}
-          {activeTab === 'graficos' ? (
-            <div ref={graficosReportRef} className="space-y-5">
+          {activeTab === 'graficos' && (
+            <div ref={reportRef} className="space-y-5">
               <KpiStrip kpis={kpis} loading={loading && rows.length === 0} />
               <ChartsPanel
                 rows={tableRows}
@@ -532,57 +536,86 @@ export default function App() {
                 onDrillDown={handlePivotDrillDown}
               />
             </div>
-          ) : (
-            <>
-              <KpiStrip kpis={kpis} loading={loading && rows.length === 0} />
+          )}
 
-              {activeTab === 'resumen' && (
-                <div className="space-y-5">
-                  <DailyLineCharts
-                    rows={filteredRows}
-                    selectedDay={selectedDayFilter}
-                    onSelectDay={handleSelectChartDay}
-                  />
-                  <PivotTableBuilder
+          {activeTab === 'resumen' && (
+            <div ref={reportRef} className="space-y-5">
+              {activeFilterChips.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs text-slate-500 mr-1">
+                    Filtros aplicados:
+                  </span>
+                  {activeFilterChips.map((chip, i) => (
+                    <button
+                      key={`${chip.label}-${i}`}
+                      type="button"
+                      onClick={chip.onRemove}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-white border border-slate-200 hover:border-slate-300 text-slate-800 rounded-md transition-colors whitespace-nowrap"
+                    >
+                      <span>{chip.label}</span>
+                      <X
+                        data-pdf-ignore="true"
+                        className="w-3 h-3 text-slate-400 hover:text-slate-700"
+                      />
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={handleResetAllFilters}
+                    data-pdf-ignore="true"
+                    className="text-xs font-medium text-teal-700 hover:text-teal-900 px-2 py-1"
+                  >
+                    Limpiar todos
+                  </button>
+                </div>
+              )}
+              <KpiStrip kpis={kpis} loading={loading && rows.length === 0} />
+              <DailyLineCharts
+                rows={filteredRows}
+                selectedDay={selectedDayFilter}
+                onSelectDay={handleSelectChartDay}
+              />
+              <PivotTableBuilder
+                rows={tableRows}
+                onDrillDown={handlePivotDrillDown}
+              />
+              <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">
+                <div className="space-y-5 min-w-0">
+                  <AnotadorTable
                     rows={tableRows}
                     onDrillDown={handlePivotDrillDown}
                   />
-                  <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">
-                    <div className="space-y-5 min-w-0">
-                      <AnotadorTable
-                        rows={tableRows}
-                        onDrillDown={handlePivotDrillDown}
-                      />
-                      <UsuarioTable
-                        rows={tableRows}
-                        onDrillDown={handlePivotDrillDown}
-                      />
-                    </div>
-                    <SpecialtyTable
-                      rows={tableRows}
-                      onDrillDown={handlePivotDrillDown}
-                    />
-                    <ProfessionalTable
-                      rows={tableRows}
-                      onDrillDown={handlePivotDrillDown}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {activeTab === 'registros' && (
-                <div className="space-y-5">
-                  <DailyLineCharts
-                    rows={filteredRows}
-                    selectedDay={selectedDayFilter}
-                    onSelectDay={handleSelectChartDay}
-                  />
-                  <RecordsTable
+                  <UsuarioTable
                     rows={tableRows}
-                    lecturaFechaIso={lectura?.fechaIso}
+                    onDrillDown={handlePivotDrillDown}
                   />
                 </div>
-              )}
+                <SpecialtyTable
+                  rows={tableRows}
+                  onDrillDown={handlePivotDrillDown}
+                />
+                <ProfessionalTable
+                  rows={tableRows}
+                  onDrillDown={handlePivotDrillDown}
+                />
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'registros' && (
+            <>
+              <KpiStrip kpis={kpis} loading={loading && rows.length === 0} />
+              <div className="space-y-5">
+                <DailyLineCharts
+                  rows={filteredRows}
+                  selectedDay={selectedDayFilter}
+                  onSelectDay={handleSelectChartDay}
+                />
+                <RecordsTable
+                  rows={tableRows}
+                  lecturaFechaIso={lectura?.fechaIso}
+                />
+              </div>
             </>
           )}
         </main>

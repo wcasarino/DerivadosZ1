@@ -10,6 +10,12 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => resolve());
+  });
+}
+
 export async function exportElementToPdf(
   element: HTMLElement,
   filename: string,
@@ -18,31 +24,70 @@ export async function exportElementToPdf(
   const scrollNodes = Array.from(
     element.querySelectorAll<HTMLElement>('[data-pdf-scroll="true"]')
   );
+  const stickyNodes = Array.from(
+    element.querySelectorAll<HTMLElement>('.sticky')
+  );
 
   const savedScrollStyles = scrollNodes.map((node) => ({
     node,
     overflowX: node.style.overflowX,
+    overflowY: node.style.overflowY,
     overflow: node.style.overflow,
+    maxHeight: node.style.maxHeight,
+    height: node.style.height,
+    scrollTop: node.scrollTop,
+    scrollLeft: node.scrollLeft,
+    clientWidthBefore: node.clientWidth,
+  }));
+
+  const savedStickyStyles = stickyNodes.map((node) => ({
+    node,
+    position: node.style.position,
   }));
 
   const savedElWidth = element.style.width;
   const savedElMinWidth = element.style.minWidth;
 
   try {
-    let requiredWidth = element.clientWidth;
+    const baseClientWidth = Math.max(element.clientWidth, 1);
+    let requiredWidth = baseClientWidth;
 
-    for (const node of scrollNodes) {
-      if (node.scrollWidth + 48 > requiredWidth) {
+    for (const saved of savedScrollStyles) {
+      const { node, clientWidthBefore } = saved;
+      node.scrollTop = 0;
+      node.scrollLeft = 0;
+      node.style.maxHeight = 'none';
+      node.style.height = 'auto';
+      node.style.overflowX = 'visible';
+      node.style.overflowY = 'visible';
+      node.style.overflow = 'visible';
+
+      if (node.scrollWidth > clientWidthBefore && clientWidthBefore > 0) {
+        const scaledWidth =
+          Math.ceil(baseClientWidth * (node.scrollWidth / clientWidthBefore)) +
+          48;
+        if (scaledWidth > requiredWidth) {
+          requiredWidth = scaledWidth;
+        }
+      } else if (node.scrollWidth + 48 > requiredWidth) {
         requiredWidth = node.scrollWidth + 48;
       }
-      node.style.overflowX = 'visible';
-      node.style.overflow = 'visible';
     }
 
-    if (requiredWidth > element.clientWidth) {
+    for (const saved of savedStickyStyles) {
+      saved.node.style.position = 'static';
+    }
+
+    if (requiredWidth > baseClientWidth) {
       element.style.width = `${requiredWidth}px`;
       element.style.minWidth = `${requiredWidth}px`;
     }
+
+    await nextFrame();
+    await nextFrame();
+
+    const maxDim = Math.max(element.scrollWidth, element.scrollHeight, 1);
+    const pixelRatio = Math.max(1, Math.min(2, 12000 / maxDim));
 
     const filter = (node: Node) => {
       if (node instanceof HTMLElement && node.dataset.pdfIgnore === 'true') {
@@ -54,14 +99,14 @@ export async function exportElementToPdf(
     let dataUrl: string;
     try {
       dataUrl = await toPng(element, {
-        pixelRatio: 2,
+        pixelRatio,
         backgroundColor,
         cacheBust: true,
         filter,
       });
     } catch {
       dataUrl = await toPng(element, {
-        pixelRatio: 2,
+        pixelRatio,
         backgroundColor,
         skipFonts: true,
         filter,
@@ -100,9 +145,17 @@ export async function exportElementToPdf(
   } finally {
     element.style.width = savedElWidth;
     element.style.minWidth = savedElMinWidth;
+    for (const saved of savedStickyStyles) {
+      saved.node.style.position = saved.position;
+    }
     for (const saved of savedScrollStyles) {
       saved.node.style.overflowX = saved.overflowX;
+      saved.node.style.overflowY = saved.overflowY;
       saved.node.style.overflow = saved.overflow;
+      saved.node.style.maxHeight = saved.maxHeight;
+      saved.node.style.height = saved.height;
+      saved.node.scrollTop = saved.scrollTop;
+      saved.node.scrollLeft = saved.scrollLeft;
     }
   }
 }

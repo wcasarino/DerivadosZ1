@@ -168,6 +168,7 @@ export function AnotadorTable({ rows, onDrillDown }: AnotadorTableProps) {
             type="button"
             onClick={handleExportXlsx}
             disabled={sortedRows.length === 0}
+            data-pdf-ignore="true"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-40 transition-colors whitespace-nowrap shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
@@ -187,7 +188,10 @@ export function AnotadorTable({ rows, onDrillDown }: AnotadorTableProps) {
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
+        <div
+          data-pdf-scroll="true"
+          className="overflow-x-auto max-h-[600px] overflow-y-auto"
+        >
           <table className="w-full border-collapse text-left">
             <thead className="sticky top-0 z-20 bg-slate-100 border-b border-slate-200">
               <tr>
