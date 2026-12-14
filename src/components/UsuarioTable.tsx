@@ -8,20 +8,25 @@ interface UsuarioTableProps {
   onDrillDown?: (dim: PivotDimension, rawKey: string) => void;
 }
 
-type UsuarioSortCol = 'usuario' | 'otroCaps';
+type UsuarioSortCol = 'usuario' | 'caps' | 'otroCaps';
 
 interface UsuarioStats {
   otroCaps: number;
+  anotadores: Set<string>;
 }
 
-interface UsuarioRow extends UsuarioStats {
+interface UsuarioRow {
   key: string;
   label: string;
+  caps: string;
+  singleCaps: string | null;
+  otroCaps: number;
 }
 
 function createStats(): UsuarioStats {
   return {
     otroCaps: 0,
+    anotadores: new Set<string>(),
   };
 }
 
@@ -44,7 +49,7 @@ export function UsuarioTable({ rows, onDrillDown }: UsuarioTableProps) {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
   const summary = useMemo(() => {
-    const grand = createStats();
+    let grandOtroCaps = 0;
     const map = new Map<string, UsuarioStats>();
 
     for (const r of rows) {
@@ -57,7 +62,7 @@ export function UsuarioTable({ rows, onDrillDown }: UsuarioTableProps) {
       const isDerivado = slotNorm === 'asignado' && !isSameCaps;
 
       if (isDerivado) {
-        grand.otroCaps++;
+        grandOtroCaps++;
       }
 
       const rawUsuario = r.usuario.trim();
@@ -74,20 +79,31 @@ export function UsuarioTable({ rows, onDrillDown }: UsuarioTableProps) {
       if (isDerivado) {
         s.otroCaps++;
       }
+      if (r.anotador && r.anotador !== 'Sin anotador') {
+        s.anotadores.add(r.anotador);
+      }
     }
 
     const builtRows: UsuarioRow[] = [];
     for (const [usuario, s] of map.entries()) {
+      const sortedAnotadores = Array.from(s.anotadores).sort((a, b) =>
+        a.localeCompare(b, 'es')
+      );
       builtRows.push({
-        ...s,
         key: usuario,
         label: usuario,
+        caps:
+          sortedAnotadores.length > 0
+            ? sortedAnotadores.join(', ')
+            : 'Sin anotador',
+        singleCaps: sortedAnotadores.length === 1 ? sortedAnotadores[0] : null,
+        otroCaps: s.otroCaps,
       });
     }
 
     return {
       rows: builtRows,
-      grand,
+      grandOtroCaps,
     };
   }, [rows]);
 
@@ -97,6 +113,12 @@ export function UsuarioTable({ rows, onDrillDown }: UsuarioTableProps) {
       if (sortCol === 'usuario') {
         const cmp = a.label.localeCompare(b.label, 'es');
         return sortDir === 'asc' ? cmp : -cmp;
+      }
+
+      if (sortCol === 'caps') {
+        const cmp = a.caps.localeCompare(b.caps, 'es');
+        if (cmp !== 0) return sortDir === 'asc' ? cmp : -cmp;
+        return a.label.localeCompare(b.label, 'es');
       }
 
       const va = a.otroCaps;
@@ -112,7 +134,7 @@ export function UsuarioTable({ rows, onDrillDown }: UsuarioTableProps) {
       setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
     } else {
       setSortCol(target);
-      setSortDir(target === 'usuario' ? 'asc' : 'desc');
+      setSortDir(target === 'otroCaps' ? 'desc' : 'asc');
     }
   };
 
@@ -130,19 +152,21 @@ export function UsuarioTable({ rows, onDrillDown }: UsuarioTableProps) {
   };
 
   const handleExportXlsx = () => {
-    const headers = ['Usuario', 'Derivados'];
-    const totalDerivados = summary.grand.otroCaps;
+    const headers = ['Usuario', 'CAPS', 'Derivados'];
+    const totalDerivados = summary.grandOtroCaps;
 
     const exportRows: (string | number)[][] = [];
     for (const row of sortedRows) {
       exportRows.push([
         row.label,
+        row.caps,
         `${row.otroCaps} (${fmtRoundedPct(row.otroCaps, totalDerivados)})`,
       ]);
     }
 
     exportRows.push([
       'Total General',
+      '',
       `${totalDerivados} (${fmtRoundedPct(totalDerivados, totalDerivados)})`,
     ]);
 
@@ -166,7 +190,7 @@ export function UsuarioTable({ rows, onDrillDown }: UsuarioTableProps) {
             Por Usuario
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Usuario · Derivados
+            Usuario · CAPS (Anotador) · Derivados
           </p>
         </div>
 
@@ -198,7 +222,7 @@ export function UsuarioTable({ rows, onDrillDown }: UsuarioTableProps) {
           <table className="w-full border-collapse text-left">
             <thead className="sticky top-0 z-20 bg-slate-100 border-b border-slate-200">
               <tr>
-                <th className="sticky left-0 z-30 bg-slate-100 px-4 py-2.5 text-xs font-semibold text-slate-700 border-r border-slate-200 min-w-[140px]">
+                <th className="sticky left-0 z-30 bg-slate-100 px-3.5 py-2.5 text-xs font-semibold text-slate-700 border-r border-slate-200 min-w-[125px]">
                   <button
                     type="button"
                     onClick={() => toggleSort('usuario')}
@@ -208,7 +232,17 @@ export function UsuarioTable({ rows, onDrillDown }: UsuarioTableProps) {
                     {renderSortIcon('usuario')}
                   </button>
                 </th>
-                <th className="px-3.5 py-2.5 text-right text-xs font-semibold text-sky-800 bg-sky-50/60 whitespace-nowrap min-w-[105px]">
+                <th className="px-3.5 py-2.5 text-xs font-semibold text-slate-700 border-r border-slate-200 whitespace-nowrap min-w-[115px]">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('caps')}
+                    className="group inline-flex items-center gap-1 hover:text-teal-700 transition-colors"
+                  >
+                    <span>CAPS</span>
+                    {renderSortIcon('caps')}
+                  </button>
+                </th>
+                <th className="px-3.5 py-2.5 text-right text-xs font-semibold text-sky-800 bg-sky-50/60 whitespace-nowrap min-w-[100px]">
                   <button
                     type="button"
                     onClick={() => toggleSort('otroCaps')}
@@ -227,7 +261,7 @@ export function UsuarioTable({ rows, onDrillDown }: UsuarioTableProps) {
                   key={row.key}
                   className="hover:bg-slate-50 transition-colors"
                 >
-                  <td className="sticky left-0 z-10 bg-white px-4 py-2 border-r border-slate-200 font-medium text-slate-900 whitespace-nowrap">
+                  <td className="sticky left-0 z-10 bg-white px-3.5 py-2 border-r border-slate-200 font-medium text-slate-900 whitespace-nowrap">
                     {onDrillDown ? (
                       <button
                         type="button"
@@ -243,10 +277,26 @@ export function UsuarioTable({ rows, onDrillDown }: UsuarioTableProps) {
                       </span>
                     )}
                   </td>
+                  <td className="px-3.5 py-2 border-r border-slate-200 text-slate-700 whitespace-nowrap">
+                    {onDrillDown && row.singleCaps ? (
+                      <button
+                        type="button"
+                        onClick={() => onDrillDown('anotador', row.singleCaps!)}
+                        title={`${row.caps} (clic para filtrar)`}
+                        className="text-left hover:text-teal-700 hover:underline transition-colors block"
+                      >
+                        {truncateChars(row.caps, 18)}
+                      </button>
+                    ) : (
+                      <span title={row.caps} className="block">
+                        {truncateChars(row.caps, 18)}
+                      </span>
+                    )}
+                  </td>
                   <td className="px-3.5 py-2 text-right font-mono tabular-nums font-medium text-sky-800 bg-sky-50/30 whitespace-nowrap">
                     <span>{fmtInt(row.otroCaps)}</span>{' '}
                     <span className="text-[11px] font-normal text-sky-700/80">
-                      ({fmtRoundedPct(row.otroCaps, summary.grand.otroCaps)})
+                      ({fmtRoundedPct(row.otroCaps, summary.grandOtroCaps)})
                     </span>
                   </td>
                 </tr>
@@ -255,13 +305,16 @@ export function UsuarioTable({ rows, onDrillDown }: UsuarioTableProps) {
 
             <tfoot className="sticky bottom-0 z-20 bg-slate-100 border-t-2 border-slate-300 text-xs font-semibold text-slate-900">
               <tr>
-                <td className="sticky left-0 z-30 bg-slate-100 px-4 py-2.5 border-r border-slate-200">
+                <td className="sticky left-0 z-30 bg-slate-100 px-3.5 py-2.5 border-r border-slate-200">
                   Total General ({sortedRows.length.toLocaleString('es-AR')} usuarios)
                 </td>
+                <td className="px-3.5 py-2.5 border-r border-slate-200 text-slate-500">
+                  —
+                </td>
                 <td className="px-3.5 py-2.5 text-right font-mono tabular-nums text-sky-800 bg-sky-50/40 whitespace-nowrap">
-                  <span>{fmtInt(summary.grand.otroCaps)}</span>{' '}
+                  <span>{fmtInt(summary.grandOtroCaps)}</span>{' '}
                   <span className="text-[11px] font-medium text-sky-700/80">
-                    ({fmtRoundedPct(summary.grand.otroCaps, summary.grand.otroCaps)})
+                    ({fmtRoundedPct(summary.grandOtroCaps, summary.grandOtroCaps)})
                   </span>
                 </td>
               </tr>

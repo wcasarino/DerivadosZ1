@@ -46,6 +46,8 @@ export default function App() {
     useState<ChartDaySelection | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>('resumen');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState<boolean>(false);
+  const [desktopFiltersCollapsed, setDesktopFiltersCollapsed] =
+    useState<boolean>(false);
   const [exportingPdf, setExportingPdf] = useState<boolean>(false);
   const graficosReportRef = useRef<HTMLDivElement>(null);
 
@@ -312,10 +314,32 @@ export default function App() {
             )}
           </button>
 
-          <a href="#top" className="min-w-0 block">
-            <div className="font-display text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-tight truncate">
-              Tablero Derivados
-            </div>
+          {desktopFiltersCollapsed && (
+            <button
+              type="button"
+              onClick={() => setDesktopFiltersCollapsed(false)}
+              className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium border border-slate-200 rounded-md text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              Filtros
+              {activeFilterCount > 0 && (
+                <span className="font-mono text-teal-700">
+                  ({activeFilterCount})
+                </span>
+              )}
+            </button>
+          )}
+
+          <a href="#top" className="min-w-0 flex items-center gap-2.5">
+            <img
+              src="/favicon.svg"
+              alt="Turnos Derivados entre clínicas"
+              className="w-9 h-9 shrink-0 rounded-lg"
+            />
+            <div className="min-w-0">
+              <div className="font-display text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-tight truncate">
+                Tablero Derivados
+              </div>
             <div className="text-[11px] font-sans text-slate-500 leading-tight mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums">
               <span>
                 Lectura:{' '}
@@ -341,6 +365,7 @@ export default function App() {
                   {fechaTurRange.maxDisplay}
                 </span>
               </span>
+            </div>
             </div>
           </a>
         </div>
@@ -414,6 +439,10 @@ export default function App() {
           activeFilterCount={activeFilterCount}
           mobileOpen={mobileFiltersOpen}
           onCloseMobile={() => setMobileFiltersOpen(false)}
+          desktopCollapsed={desktopFiltersCollapsed}
+          onToggleDesktopCollapse={() =>
+            setDesktopFiltersCollapsed((c) => !c)
+          }
         />
 
         <main className="flex-1 min-w-0 p-4 lg:p-6 space-y-5">

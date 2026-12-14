@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="14" fill="#F0FDFA" />
+  <rect x="1.5" y="1.5" width="61" height="61" rx="12.5" stroke="#99F6E4" stroke-width="2" />
+
+  <!-- Left Clinic (Anotador) -->
+  <rect x="8" y="24" width="19" height="28" rx="3" fill="#0F766E" />
+  <rect x="15.75" y="29" width="3.5" height="10" rx="0.8" fill="#FFFFFF" />
+  <rect x="12.5" y="32.25" width="10" height="3.5" rx="0.8" fill="#FFFFFF" />
+  <rect x="14.5" y="44" width="6" height="8" rx="1" fill="#CCFBF1" />
+
+  <!-- Right Clinic (Destino) -->
+  <rect x="37" y="20" width="19" height="32" rx="3" fill="#0284C7" />
+  <rect x="44.75" y="25.5" width="3.5" height="10" rx="0.8" fill="#FFFFFF" />
+  <rect x="41.5" y="28.75" width="10" height="3.5" rx="0.8" fill="#FFFFFF" />
+  <rect x="43.5" y="44" width="6" height="8" rx="1" fill="#E0F2FE" />
+
+  <!-- Referral Arrow between clinics -->
+  <path d="M19 20C23 11 38 11 43 16" stroke="#0F766E" stroke-width="3.2" stroke-linecap="round" />
+  <path d="M38.5 16.8L44.2 17.5L42.8 11.8" stroke="#0284C7" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

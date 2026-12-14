@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import {
   ChevronDown,
   ChevronRight,
+  PanelLeftClose,
+  PanelLeftOpen,
   RotateCcw,
   Search,
   X,
@@ -22,6 +24,8 @@ interface FilterSidebarProps {
   activeFilterCount: number;
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
+  desktopCollapsed?: boolean;
+  onToggleDesktopCollapse?: () => void;
 }
 
 interface FacetSectionProps {
@@ -259,6 +263,8 @@ export function FilterSidebar({
   activeFilterCount,
   mobileOpen = false,
   onCloseMobile,
+  desktopCollapsed = false,
+  onToggleDesktopCollapse,
 }: FilterSidebarProps) {
   const masterValues = useMemo(() => {
     const collect = (key: FacetRowKey) => {
@@ -349,7 +355,7 @@ export function FilterSidebar({
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           {activeFilterCount > 0 && (
             <button
               type="button"
@@ -358,6 +364,17 @@ export function FilterSidebar({
             >
               <RotateCcw className="w-3 h-3" />
               Limpiar
+            </button>
+          )}
+          {onToggleDesktopCollapse && (
+            <button
+              type="button"
+              onClick={onToggleDesktopCollapse}
+              title="Colapsar filtros"
+              aria-label="Colapsar filtros"
+              className="hidden lg:inline-flex items-center justify-center p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded transition-colors"
+            >
+              <PanelLeftClose className="w-4 h-4" />
             </button>
           )}
           {onCloseMobile && (
@@ -467,10 +484,34 @@ export function FilterSidebar({
 
   return (
     <>
-      {/* Desktop persistent sidebar */}
-      <aside className="hidden lg:block w-[348px] shrink-0 border-r border-slate-200 bg-white">
-        <div className="sticky top-0 h-[calc(100vh-57px)]">{content}</div>
-      </aside>
+      {/* Desktop persistent / collapsible sidebar */}
+      {desktopCollapsed ? (
+        <aside className="hidden lg:flex w-11 shrink-0 border-r border-slate-200 bg-white flex-col items-center py-3">
+          <div className="sticky top-20 flex flex-col items-center gap-2">
+            <button
+              type="button"
+              onClick={onToggleDesktopCollapse}
+              title="Mostrar filtros"
+              aria-label="Mostrar filtros"
+              className="p-2 rounded-md text-slate-600 hover:text-teal-700 hover:bg-teal-50 border border-slate-200 transition-colors"
+            >
+              <PanelLeftOpen className="w-4 h-4" />
+            </button>
+            {activeFilterCount > 0 && (
+              <span
+                title={`${activeFilterCount} filtros activos`}
+                className="font-mono text-[11px] font-semibold text-teal-700 tabular-nums"
+              >
+                {activeFilterCount}
+              </span>
+            )}
+          </div>
+        </aside>
+      ) : (
+        <aside className="hidden lg:block w-[348px] shrink-0 border-r border-slate-200 bg-white">
+          <div className="sticky top-0 h-[calc(100vh-57px)]">{content}</div>
+        </aside>
+      )}
 
       {/* Mobile drawer */}
       {mobileOpen && (
