@@ -337,8 +337,13 @@ export default function App() {
               className="w-9 h-9 shrink-0 rounded-lg"
             />
             <div className="min-w-0">
-              <div className="font-display text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-tight truncate">
-                Tablero Derivados
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span className="font-display text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-tight">
+                  Tablero Derivados
+                </span>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-100/85 border border-emerald-200 text-[11px] font-medium text-emerald-900 leading-tight whitespace-nowrap">
+                  Desarrollado por Ing. Walter Casarino
+                </span>
               </div>
             <div className="text-[11px] font-sans text-slate-500 leading-tight mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums">
               <span>
